@@ -1,21 +1,9 @@
 require("dotenv").config();
 
-const express = require("express");
-const cors = require("cors");
 const mongoose = require("mongoose");
-const itemRoutes = require("./routes/itemRoutes");
-
-const app = express();
+const app = require("./app");
 const PORT = process.env.PORT || 5000;
 const MONGO_URI = process.env.MONGO_URI;
-
-app.use(cors());
-app.use(express.json());
-app.use("/api/items", itemRoutes);
-
-app.get("/", (req, res) => {
-  res.send("API is running");
-});
 
 async function startServer() {
   if (!MONGO_URI) {
@@ -30,7 +18,11 @@ async function startServer() {
   });
 }
 
-startServer().catch((error) => {
-  console.error("Could not start the server:", error.message);
-  process.exit(1);
-});
+if (require.main === module) {
+  startServer().catch((error) => {
+    console.error("Could not start the server:", error.message);
+    process.exit(1);
+  });
+}
+
+module.exports = startServer;
