@@ -12,3 +12,18 @@ export async function fetchItems(filters = {}, signal) {
 
   return response.data.data
 }
+
+export async function createItem(item) {
+  const response = await itemsApi.post('/', item)
+  return response.data.data
+}
+
+export async function updateItem(id, updates) {
+  const response = await itemsApi.put(`/${encodeURIComponent(id)}`, updates)
+  return response.data.data
+}
+
+export async function deleteItem(id) {
+  const response = await itemsApi.delete(`/${encodeURIComponent(id)}`)
+  return response.data.data
+}

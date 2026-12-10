@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { fetchItems } from '../api/itemsApi'
+import { deleteItem, fetchItems, updateItem } from '../api/itemsApi'
 import ItemCard from './ItemCard'
+import ItemForm from './ItemForm'
 import SearchFilterBar from './SearchFilterBar'
 
 function ItemList() {
@@ -11,6 +12,9 @@ function ItemList() {
   const [status, setStatus] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [refreshKey, setRefreshKey] = useState(0)
+  const [actionFeedback, setActionFeedback] = useState(null)
+  const [busyItemId, setBusyItemId] = useState(null)
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
@@ -50,7 +54,54 @@ function ItemList() {
 
     loadItems()
     return () => controller.abort()
-  }, [debouncedSearch, type, status])
+  }, [debouncedSearch, type, status, refreshKey])
+
+  function showActionError(requestError, fallback) {
+    const responseData = requestError.response?.data
+    const details = Array.isArray(responseData?.errors) ? responseData.errors.join(' ') : ''
+    return [responseData?.message, details].filter(Boolean).join(' ') || fallback
+  }
+
+  async function handleMarkReturned(item) {
+    setBusyItemId(item._id)
+    setActionFeedback(null)
+
+    try {
+      await updateItem(item._id, { status: 'returned' })
+      setActionFeedback({ type: 'success', message: `${item.title} marked as returned.` })
+      setRefreshKey((current) => current + 1)
+    } catch (requestError) {
+      setActionFeedback({
+        type: 'error',
+        message: showActionError(requestError, 'Could not update this item. Please try again.'),
+      })
+    } finally {
+      setBusyItemId(null)
+    }
+  }
+
+  async function handleDelete(item) {
+    setBusyItemId(item._id)
+    setActionFeedback(null)
+
+    try {
+      await deleteItem(item._id)
+      setActionFeedback({ type: 'success', message: `${item.title} was deleted.` })
+      setRefreshKey((current) => current + 1)
+    } catch (requestError) {
+      setActionFeedback({
+        type: 'error',
+        message: showActionError(requestError, 'Could not delete this item. Please try again.'),
+      })
+    } finally {
+      setBusyItemId(null)
+    }
+  }
+
+  function handleCreated() {
+    setActionFeedback({ type: 'success', message: 'Your item was posted successfully.' })
+    setRefreshKey((current) => current + 1)
+  }
 
   function clearFilters() {
     setSearch('')
@@ -63,6 +114,18 @@ function ItemList() {
 
   return (
     <section className="item-board" aria-labelledby="board-title">
+      <ItemForm onCreated={handleCreated} />
+
+      {actionFeedback && (
+        <p
+          className={`action-feedback action-feedback--${actionFeedback.type}`}
+          role={actionFeedback.type === 'error' ? 'alert' : 'status'}
+          aria-live="polite"
+        >
+          {actionFeedback.message}
+        </p>
+      )}
+
       <div className="board-heading">
         <div>
           <h2 id="board-title">Current listings</h2>
@@ -110,7 +173,14 @@ function ItemList() {
       ) : (
         <div className="item-list" aria-live="polite">
           {items.map((item, index) => (
-            <ItemCard key={item._id} item={item} index={index} />
+            <ItemCard
+              key={item._id}
+              item={item}
+              index={index}
+              busy={busyItemId === item._id}
+              onMarkReturned={handleMarkReturned}
+              onDelete={handleDelete}
+            />
           ))}
         </div>
       )}
